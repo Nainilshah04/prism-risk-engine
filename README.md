@@ -3,11 +3,14 @@
 > **Multi-Asset Portfolio Risk, Tail Risk & Scenario Engine**  
 > *A tested, typed, lookahead-safe quantitative risk engine with CLI, self-contained HTML factsheet, and interactive Streamlit dashboard.*
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://prism-risk-engine.streamlit.app/)
 [![CI](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Type Checked: mypy](https://img.shields.io/badge/mypy-checked-blue.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Live Interactive Dashboard:** https://prism-risk-engine.streamlit.app/
 
 ---
 
