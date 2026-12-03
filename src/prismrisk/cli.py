@@ -50,16 +50,18 @@ def check_data(
         provider = YFinanceProvider()
         raw_prices = cache.load_or_fetch(tickers=tickers, provider=provider, refresh=False, start=cfg.data.start, end=cfg.data.end)
 
+    portfolio_assets = list(cfg.portfolio.weights.keys())
     aligned_prices, start_dates = align_prices(
         raw_prices=raw_prices,
         max_ffill_days=cfg.data.max_ffill_days,
         start_date=cfg.data.start,
         end_date=cfg.data.end,
+        anchor_columns=portfolio_assets,
     )
 
     report = generate_quality_report(
         aligned_prices=aligned_prices,
-        raw_prices=raw_prices,
+        raw_prices=raw_prices.reindex(aligned_prices.index),
         asset_start_dates=start_dates,
     )
 
@@ -139,9 +141,14 @@ def run(
         provider = YFinanceProvider()
         raw_prices = cache.load_or_fetch(tickers=tickers, provider=provider, refresh=False, start=cfg.data.start, end=cfg.data.end)
 
-    aligned_prices, _ = align_prices(raw_prices, max_ffill_days=cfg.data.max_ffill_days, start_date=cfg.data.start)
-    all_rets = simple_returns(aligned_prices)
     portfolio_assets = list(cfg.portfolio.weights.keys())
+    aligned_prices, _ = align_prices(
+        raw_prices,
+        max_ffill_days=cfg.data.max_ffill_days,
+        start_date=cfg.data.start,
+        anchor_columns=portfolio_assets,
+    )
+    all_rets = simple_returns(aligned_prices)
     asset_rets = all_rets[portfolio_assets]
 
     rprint("\n[bold yellow]Running walk-forward backtests across strategies (with weight drift and costs)...[/bold yellow]")

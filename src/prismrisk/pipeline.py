@@ -118,20 +118,21 @@ def run_analysis(
             end=eff_end,
         )
 
+    portfolio_assets = list(config.portfolio.weights.keys())
     aligned_prices, start_dates = align_prices(
         raw_prices=raw_prices,
         max_ffill_days=config.data.max_ffill_days,
         start_date=eff_start,
         end_date=eff_end,
+        anchor_columns=portfolio_assets,
     )
     dq_report = generate_quality_report(
         aligned_prices=aligned_prices,
-        raw_prices=raw_prices,
+        raw_prices=raw_prices.reindex(aligned_prices.index),
         asset_start_dates=start_dates,
     )
 
     all_rets = cast(pd.DataFrame, simple_returns(aligned_prices))
-    portfolio_assets = list(config.portfolio.weights.keys())
     weights = pd.Series(config.portfolio.weights, dtype=float)
     asset_rets = all_rets[portfolio_assets]
 

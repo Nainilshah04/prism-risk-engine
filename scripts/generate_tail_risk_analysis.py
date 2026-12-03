@@ -23,7 +23,12 @@ def run_tail_risk_analysis() -> None:
     provider = SnapshotProvider("data/snapshot/market_data_snapshot.parquet")
     tickers = {name: a.ticker for name, a in cfg.assets.items()}
     raw = provider.fetch_all(tickers=tickers, start=cfg.data.start, end=cfg.data.end)
-    aligned, _ = align_prices(raw, max_ffill_days=cfg.data.max_ffill_days)
+    aligned, _ = align_prices(
+        raw,
+        max_ffill_days=cfg.data.max_ffill_days,
+        start_date=cfg.data.start,
+        anchor_columns=list(cfg.portfolio.weights.keys()),
+    )
     rets = simple_returns(aligned)
 
     weights = pd.Series(cfg.portfolio.weights)

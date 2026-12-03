@@ -1,7 +1,7 @@
 # Prism Risk Engine
 
 > **Multi-Asset Portfolio Risk, Tail Risk & Scenario Engine**  
-> *A tested, typed, lookahead-safe quantitative risk engine running on real multi-asset market data with CLI, self-contained HTML factsheet, and interactive Streamlit dashboard.*
+> *A tested, typed, lookahead-safe quantitative risk and portfolio-construction engine running on real multi-asset market data with CLI, self-contained HTML factsheet, and interactive Streamlit dashboard.*
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://prism-risk-engine.streamlit.app/)
 [![CI](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml)
@@ -14,13 +14,13 @@
 
 ---
 
-## What It Does
+## Scope: Risk & Allocation Engineering (Not Alpha Generation)
 
-**Prism Risk Engine** is a modular quantitative portfolio risk and backtesting engine built around a pure analytical core (`metrics/`, `risk/`, `portfolio/`, `scenarios/`) decoupled from I/O, reporting, and UI:
+**Prism Risk Engine** is a quantitative **risk measurement, tail-risk validation, and portfolio-construction** platform—not a return-forecasting or alpha-generation system. Its pure analytical core (`metrics/`, `risk/`, `portfolio/`, `scenarios/`) is strictly separated from I/O, reporting, and UI:
 
-1. **Data Ingestion & Quality Audits** (`src/prismrisk/data/`): Fetches split/dividend-adjusted daily close prices via `yfinance` (`NIFTYBEES.NS`, `GOLDBEES.NS`, `LIQUIDBEES.NS`, `^NSEI`, `USDINR=X`, `^GSPC`) with Parquet caching and an offline committed real-market snapshot, aligns business-day calendars with capped forward-fill, and audits gaps, zero-return days, and $>4\sigma$ outliers.
-2. **Core Performance & Risk Metrics** (`src/prismrisk/metrics/`): Simple vs. log returns, CAGR, annualized/rolling/EWMA ($\lambda=0.94$) volatility, underwater drawdown series with peak/trough/recovery tracking, Sharpe, Sortino, Calmar, Beta, Tracking Error, Information Ratio, and rolling correlation.
-3. **Tail Risk & Statistical Backtesting** (`src/prismrisk/risk/`): Historical, Parametric (Gaussian), Monte Carlo (Cholesky), and **GARCH(1,1) Filtered Historical Simulation (FHS)** VaR & CVaR, validated via 1-step-ahead rolling backtests using **Kupiec POF** (unconditional coverage) and **Christoffersen (1998)** (independence & joint conditional coverage) tests.
+1. **Data Ingestion & Calendar Hygiene** (`src/prismrisk/data/`): Fetches split/dividend-adjusted daily prices via `yfinance` (`NIFTYBEES.NS`, `GOLDBEES.NS`, `EBBETF0430.NS`, `^NSEI`, `USDINR=X`, `^GSPC`) with Parquet caching and a committed offline snapshot. Preserves exchange local trading dates (`tz_localize(None)`), anchors on the NSE portfolio trading calendar to prevent foreign/FX-holiday zero-return padding, and runs data-quality checks.
+2. **Core Performance & Risk Metrics** (`src/prismrisk/metrics/`): Simple vs. log returns, CAGR, annualized/rolling/EWMA ($\lambda=0.94$) volatility, underwater drawdowns with peak/trough/recovery tracking, Sharpe, Sortino, Calmar, Beta, Tracking Error, Information Ratio, and rolling correlation.
+3. **Tail Risk & Statistical Backtesting** (`src/prismrisk/risk/`): Historical, Parametric (Gaussian), Monte Carlo (Cholesky), and **GARCH(1,1) Filtered Historical Simulation (FHS)** VaR & CVaR, evaluated via 1-step-ahead rolling backtests using **Kupiec POF** (unconditional coverage) and **Christoffersen (1998)** (independence & joint conditional coverage) tests.
 4. **Lookahead-Free Walk-Forward Allocation** (`src/prismrisk/portfolio/`): Backtests Equal Weight, Inverse Volatility, Minimum Variance, Risk Parity (ERC), and Max Sharpe using Ledoit-Wolf covariance shrinkage, daily inter-rebalance weight drift, and proportional transaction costs (bps).
 5. **Stress Testing & Scenario Analysis** (`src/prismrisk/scenarios/`): Historical crisis replays (2020 COVID crash, 2022 rate hikes), factor-sensitivity macro shocks, fixed-income modified duration/convexity approximations, and 2D sensitivity grids.
 6. **Reporting & Interactive UI** (`src/prismrisk/reporting/`, `src/prismrisk/app/`): Generates a self-contained 2-page HTML factsheet with Base64-embedded charts and serves a 6-tab interactive Plotly/Streamlit dashboard.
@@ -60,26 +60,27 @@ python -m streamlit run src/prismrisk/app/streamlit_app.py
 
 ---
 
-## Empirical Findings on Real Market Data (`2020-01-02` to `2026-11-30`)
+## Empirical Observations (`2020-01-02` to `2026-11-30`, 1,709 NSE Trading Days)
 
-Using real adjusted daily prices for the 60/20/20 Indian multi-asset portfolio (`NIFTYBEES.NS` 60%, `GOLDBEES.NS` 20%, `LIQUIDBEES.NS` 20%; **1,793 aligned trading days**):
+Evaluated on real adjusted daily prices for a baseline 60/20/20 Indian multi-asset allocation (`NIFTYBEES.NS` 60%, `GOLDBEES.NS` 20%, `EBBETF0430.NS` BHARAT Bond Apr 2030 20%), anchored strictly to the NSE trading calendar (`0.0%–0.1%` raw missingness; `<1.5%` zero-return days on all portfolio assets):
 
-* **Portfolio vs. Nifty 50 Benchmark**: `11.59%` CAGR (`9.85%` Vol, `0.52` Sharpe at $R_f=6.5\%$, `-21.89%` Max Drawdown) vs. `^NSEI` `10.96%` CAGR (`16.74%` Vol, `0.33` Sharpe, `-36.90%` Max Drawdown).
-* **GARCH(1,1) Volatility Dynamics**: $\alpha = 0.0647$, $\beta = 0.9128$, **persistence $\alpha + \beta = 0.9775$** (strong volatility clustering), 1-day annualized conditional vol forecast `7.77%`.
-* **Historical Crisis Replays**:
-  * **COVID Crash (`2020-02-19` to `2020-03-23`)**: Portfolio `-21.77%` (`equity: -33.90%`, `gold: -0.87%`, `debt: +0.21%`).
-  * **2022 Rate Hikes (`2022-01-03` to `2022-06-30`)**: Portfolio `-3.46%` (`equity: -8.60%`, `gold: +6.94%`, `debt: +1.25%`).
+* **Baseline Descriptive Metrics**: `13.27%` CAGR, `10.47%` Annual Vol, `0.64` Sharpe ($R_f=6.5\%$), `-23.68%` Max Drawdown (vs. `^NSEI` `11.80%` CAGR, `17.76%` Vol, `0.36` Sharpe, `-38.44%` Max Drawdown). *(Note: Over this specific 7-year window, gold returned `17.49%` CAGR—this drawdown/volatility reduction reflects asset-class diversification and favorable gold macro conditions, **not** predictive skill or alpha.)*
+* **GARCH(1,1) Volatility Dynamics**: $\alpha = 0.1301$, $\beta = 0.8323$, **persistence $\alpha + \beta = 0.9624$**, 1-day annualized conditional vol forecast `8.49%`.
+* **Historical & Hypothetical Stress Replays**:
+  * **COVID Crash (`2020-02-19` to `2020-03-23`)**: Portfolio `-22.99%` (`equity: -34.41%`, `gold: -3.10%`, `debt: -2.95%`).
+  * **2022 Rate Hikes (`2022-01-03` to `2022-06-30`)**: Portfolio `-4.17%` (`equity: -8.62%`, `gold: +5.50%`, `debt: -1.18%`).
+  * **Rates +100bp Shock (Duration 3.5, Convexity 14.0)**: Debt `-3.43%`, Portfolio `-0.69%`; combined `Equity -20% & Rates +100bp`: Portfolio `-12.69%`.
 
-### 1. Tail Risk Backtest: Why Gaussian Parametric 99% VaR Fails (1,541 Out-of-Sample Days)
+### 1. Tail Risk Backtest: Gaussian 99% VaR Failure vs. Historical Calibration (1,456 Out-of-Sample Days)
 
 | Model | Confidence | Observed Breaches | Expected Breaches | Breach Rate | Kupiec $p$-value | Kupiec | Christoffersen Ind $p$-value | Joint CC Decision |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Historical VaR** | **95%** | 86 | 77.0 | 5.58% | 0.3012 | **PASS** | 0.6894 | **PASS** |
-| **Historical VaR** | **99%** | 21 | 15.4 | 1.36% | 0.1741 | **PASS** | 0.4459 | **PASS** |
-| **Parametric VaR** | **95%** | 80 | 77.0 | 5.19% | 0.7274 | **PASS** | 0.2185 | **PASS** |
-| **Parametric VaR** | **99%** | **38** | 15.4 | **2.47%** | **0.0000** | **REJECT** | 0.1654 | **REJECT** |
+| **Historical VaR** | **95%** | 78 | 72.8 | 5.36% | 0.5363 | **PASS** | 0.0756 | **PASS** |
+| **Historical VaR** | **99%** | 17 | 14.6 | 1.17% | 0.5313 | **PASS** | 0.1912 | **PASS** |
+| **Parametric VaR** | **95%** | 72 | 72.8 | 4.95% | 0.9232 | **PASS** | 0.4476 | **PASS** |
+| **Parametric VaR** | **99%** | **32** | 14.6 | **2.20%** | **0.0001** | **REJECT** | 0.7336 | **REJECT** |
 
-* **Key Insight**: Gaussian Parametric VaR passes at 95% ($p = 0.7274$) but **catastrophically fails at 99%** (`38` breaches vs. `15.4` expected; `2.47%` realized rate vs. `1.00%` target, $p < 0.0001$) because equity crashes exhibit fat tails and negative skewness. Empirical **Historical 99% VaR** (`1.78%` vs. Gaussian `1.40%`) passes both Kupiec POF and Christoffersen Conditional Coverage.
+* **Key Takeaway**: Gaussian Parametric VaR passes at 95% ($p = 0.9232$) but is **statistically rejected at 99%** (`32` breaches vs. `14.6` expected; `2.20%` breach rate vs. `1.00%` target, $p = 0.0001$) because real market returns exhibit fat tails. Empirical **Historical 99% VaR** (`1.78%` vs. Gaussian `1.48%`) passes both Kupiec POF and Christoffersen Conditional Coverage.
 
 ![Tail Risk Comparison](docs/var_tail_risk_comparison.png)
 
@@ -87,14 +88,13 @@ Using real adjusted daily prices for the 60/20/20 Indian multi-asset portfolio (
 
 | Strategy | CAGR | Annual Vol | Sharpe ($R_f=6.5\%$) | Max Drawdown | Calmar | Annual Turnover | Total Costs |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Equal Weight (1/N)** | 10.51% | 7.21% | 0.55 | -11.09% | 0.95 | 41.1% | 25.1 bps |
-| **Inverse Volatility** | 6.25% | 3.21% | -0.06 | -4.88% | 1.28 | 32.5% | 19.9 bps |
-| **Min Variance** | 6.00% | **2.93%** | -0.15 | **-4.13%** | **1.45** | 40.0% | 24.5 bps |
-| **Risk Parity (ERC)** | 6.59% | 3.55% | 0.04 | -5.52% | 1.19 | 48.9% | 29.9 bps |
-| **Max Sharpe** | 9.34% | 12.22% | 0.28 | -26.18% | 0.36 | **402.2%** | **245.8 bps** |
+| **Equal Weight (1/N)** | 11.79% | 7.89% | 0.65 | -12.83% | 0.92 | 43.7% | 25.2 bps |
+| **Inverse Volatility** | 9.10% | 4.20% | 0.60 | -5.43% | 1.68 | 48.1% | 27.8 bps |
+| **Min Variance** | 8.83% | **3.93%** | 0.57 | **-4.88%** | **1.81** | 44.3% | 25.6 bps |
+| **Risk Parity (ERC)** | 9.50% | 4.80% | 0.60 | -7.09% | 1.34 | 49.8% | 28.8 bps |
+| **Max Sharpe** | 10.38% | 11.74% | 0.36 | -22.90% | 0.45 | **369.9%** | **213.7 bps** |
 
-* **Max Sharpe Estimation Error**: Optimizing noisy sample means $\mu$ induces **402.2% annual turnover**, **245.8 bps** of transaction drag, and a **-26.18%** drawdown—underperforming simple 1/N Equal Weight (`10.51%` CAGR, `0.55` Sharpe) out-of-sample.
-* **Why Defensive Allocators Have Near-Zero/Negative Sharpe**: `Min Variance` (`2.93%` vol, `-4.13%` MDD) and `Inverse Vol` (`3.21%` vol, `-4.88%` MDD) allocate heavily to `LIQUIDBEES.NS`, whose raw Yahoo Finance feed understates total return (see Limitation #1 below), pulling returns near/below the `6.50%` risk-free hurdle.
+* **Key Takeaway (Mean-Estimation Instability)**: Optimizing noisy trailing sample means $\mu$ makes `Max Sharpe` chase trailing winners, generating **369.9% annual turnover**, **213.7 bps** in transaction drag, and a **-22.90%** drawdown—underperforming 1/N Equal Weight (`11.79%` CAGR, `0.65` Sharpe) and covariance-only allocators (`Min Variance`: `-4.88%` MDD, `1.81` Calmar; `Risk Parity`: `-7.09%` MDD, `0.60` Sharpe) out-of-sample.
 
 ---
 
@@ -129,14 +129,13 @@ prism-risk-engine/
 
 ---
 
-## Honest Limitations & Known Caveats
+## Honest Limitations & Scope Boundaries
 
-1. **`LIQUIDBEES.NS` Total-Return Proxy Artifact**: `LIQUIDBEES.NS` distributes returns via daily IDCW units while maintaining a ~₹1,000 NAV; Yahoo Finance's `auto_adjust=True` feed misses recent daily accruals (`3.03%` CAGR, `63.4%` zero-return days), understating true cash/liquid ETF returns in long-only defensive portfolios.
-2. **Pre-2020 NSE ETF Split Glitches in Yahoo Finance**: `NIFTYBEES.NS` (10:1 split) and `GOLDBEES.NS` (100:1 split) exhibit unadjusted split ticks in Dec 2019 on Yahoo Finance; `configs/demo.yaml` starts from `2020-01-01` to preserve clean post-split series while capturing the Feb–Mar 2020 COVID crash and 2022 rate cycle.
-3. **Static & Linear Stress Sensitivities**: Hypothetical macro shocks rely on static configured factor betas and second-order bond duration/convexity approximations. Unconfigured factors (e.g., `fx_inr` when no asset declares `fx_inr` sensitivity) evaluate to `0.0%` rather than fitting hidden cross-asset regressions.
-4. **Cross-Calendar Zero-Return Padding**: Aligning NSE (`NIFTYBEES.NS`), NYSE (`^GSPC`), and FX (`USDINR=X`) on a unified business-day index introduces ~24% single-exchange holiday forward-fills.
-5. **Gaussian Innovations & Daily Close Only**: Parametric VaR, Cholesky Monte Carlo, and GARCH(1,1) MLE assume Gaussian innovations (only Historical VaR and FHS residual resampling preserve empirical skewness/kurtosis). No intraday data, market impact, or broker execution is modeled.
-6. **Research Software, Not Investment Advice**: Outputs describe historical statistical risk and allocation mechanics only.
+1. **Single-Regime / 7-Year Sample Window (`2020–2026`)**: Bounded by `EBBETF0430.NS` inception (`2019-12-30`) and pre-2020 NSE ETF split glitches on Yahoo Finance (`NIFTYBEES.NS` 10:1 and `GOLDBEES.NS` 100:1 in Dec 2019). The sample captures one major equity crash (COVID-19) and one global rate-hike cycle (2022), so backtest figures should not be extrapolated across multi-decade regimes.
+2. **Diversification vs. Alpha**: This is a risk/allocation project, not an alpha engine. The 60/20/20 portfolio's higher Sharpe vs. `^NSEI` over 2020–2026 benefited significantly from strong gold performance (`17.49%` CAGR), not forecasting skill.
+3. **Static & Linear Stress Sensitivities**: Hypothetical macro shocks use static configured factor betas and second-order bond duration/convexity approximations. Unconfigured factors (e.g., `fx_inr` without declared asset FX sensitivity) evaluate to `0.0%` rather than fitting hidden regressions.
+4. **Gaussian Assumptions & Daily Close Only**: Parametric VaR, Cholesky Monte Carlo, and GARCH(1,1) MLE assume Gaussian innovations (only Historical VaR and FHS residual resampling preserve empirical skewness/kurtosis). No intraday data, market impact, or broker execution is modeled.
+5. **Research Software, Not Investment Advice**: Outputs describe historical statistical risk and allocation mechanics only.
 
 ---
 

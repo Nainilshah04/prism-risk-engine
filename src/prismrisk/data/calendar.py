@@ -8,7 +8,7 @@ Enforces:
   beyond that, flag and exclude. Never silently fill with zeros.
 """
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -21,6 +21,7 @@ def align_prices(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     drop_unfillable: bool = True,
+    anchor_columns: Optional[List[str]] = None,
 ) -> Tuple[pd.DataFrame, Dict[str, pd.Timestamp]]:
     """Align multi-asset prices to a synchronized calendar using bounded forward-fill.
 
@@ -89,6 +90,11 @@ def align_prices(
         raise ValidationError(
             f"No overlapping dates found after effective start date {effective_start.date()}."
         )
+
+    if anchor_columns:
+        valid_anchors = [c for c in anchor_columns if c in df.columns]
+        if valid_anchors:
+            df = df.dropna(subset=valid_anchors, how="all")
 
     # 3. Apply bounded forward fill
     filled_df = df.ffill(limit=max_ffill_days)

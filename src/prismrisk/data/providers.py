@@ -71,8 +71,8 @@ class YFinanceProvider(DataProvider):
     ) -> pd.DataFrame:
         """Fetch business-day adjusted close prices across all configured tickers."""
         df = super().fetch_all(tickers=tickers, start=start, end=end)
-        # Drop weekend FX UTC-offset bars (e.g., Sunday UTC for Monday Asian FX open)
-        return df[df.index.dayofweek < 5]
+        # Drop Sunday FX UTC-offset bars if no equity/gold bar exists on Sunday
+        return df[df.index.dayofweek != 6]
 
     def fetch_series(
         self,
@@ -121,9 +121,9 @@ class YFinanceProvider(DataProvider):
         if not isinstance(s.index, pd.DatetimeIndex):
             s.index = pd.to_datetime(s.index)
 
-        # Strip timezone if present
+        # Strip timezone while preserving the exchange's local trading date
         if s.index.tz is not None:
-            s.index = s.index.tz_convert(None)
+            s.index = s.index.tz_localize(None)
 
         # Normalize to date (midnight)
         s.index = pd.to_datetime(s.index.date)
@@ -151,6 +151,7 @@ class SnapshotProvider(DataProvider):
         "NIFTYBEES.NS": "equity",
         "GOLDBEES.NS": "gold",
         "LIQUIDBEES.NS": "debt",
+        "EBBETF0430.NS": "debt",
         "^NSEI": "benchmark",
         "USDINR=X": "fx",
         "^GSPC": "global_benchmark",
