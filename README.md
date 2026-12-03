@@ -1,7 +1,7 @@
 # Prism Risk Engine
 
 > **Multi-Asset Portfolio Risk, Tail Risk & Scenario Engine**  
-> *A clean, tested, reproducible quantitative risk engine built with pure analytical core and zero lookahead bias.*
+> *A tested, typed, lookahead-safe quantitative risk engine with CLI, self-contained HTML factsheet, and interactive Streamlit dashboard.*
 
 [![CI](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Nainilshah04/prism-risk-engine/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -11,102 +11,83 @@
 
 ---
 
-## What is Prism Risk Engine?
+## What It Actually Does
 
-Most retail and student investment projects stop at stock price charts and technical indicators. **Prism Risk Engine** is an institutional-style quantitative risk platform designed to answer critical multi-asset questions on real market data:
+**Prism Risk Engine** is a modular quantitative portfolio risk and backtesting engine built around a pure analytical core (`metrics/`, `risk/`, `portfolio/`, `scenarios/`) separated from I/O, reporting, and UI:
 
-1. **How much can the portfolio lose in extreme tails?**  
-   Computes Historical, Parametric (Gaussian), and Monte Carlo VaR & CVaR, followed by statistical backtesting via the **Kupiec Proportion of Failures (POF)** test.
-2. **How bad can drawdowns get?**  
-   Tracks depth, peak, trough, duration, and time-to-recovery alongside Calmar ratios.
-3. **What happens during crises and macro shocks?**  
-   Replays historical stress events (e.g. 2020 COVID crash, 2022 rate hikes) and executes hypothetical multi-asset factor shocks with bond duration/convexity approximation.
-4. **How do allocation strategies compare in realistic conditions?**  
-   Walk-forward backtests Equal Weight, Inverse Volatility, Minimum Variance, Risk Parity, and Max Sharpe with **Ledoit-Wolf shrinkage**, periodic rebalancing, asset weight drift, and transaction costs (no lookahead bias).
-5. **How is risk distributed?**  
-   Decomposes marginal and percentage risk contribution per asset class.
+1. **Data Ingestion & Quality Audits** (`src/prismrisk/data/`): Fetches adjusted close prices via `yfinance` with local Parquet caching (or runs 100% offline from a committed Parquet snapshot), aligns trading calendars with capped forward-fill, and audits missingness, gaps, zero-return streaks, and $>4\sigma$ outliers.
+2. **Core Performance & Risk Metrics** (`src/prismrisk/metrics/`): Simple vs. log returns, CAGR, annualized/rolling/EWMA ($\lambda=0.94$) volatility, underwater drawdown series with peak/trough/recovery tracking, Sharpe, Sortino, Calmar, Beta, Tracking Error, Information Ratio, and rolling correlation.
+3. **Tail Risk & Statistical Backtesting** (`src/prismrisk/risk/`): Historical, Parametric (Gaussian), Monte Carlo (Cholesky), and **GARCH(1,1) Filtered Historical Simulation (FHS)** VaR & CVaR, validated via 1-step-ahead rolling backtests using both the **Kupiec POF** (unconditional coverage) and **Christoffersen (1998)** (independence & joint conditional coverage) tests.
+4. **Lookahead-Free Walk-Forward Allocation** (`src/prismrisk/portfolio/`): Backtests Equal Weight, Inverse Volatility, Minimum Variance, Risk Parity (ERC), and Max Sharpe using Ledoit-Wolf covariance shrinkage, daily inter-rebalance weight drift, and proportional transaction costs (bps).
+5. **Stress Testing & Scenario Analysis** (`src/prismrisk/scenarios/`): Historical window replays, factor-sensitivity macro shocks, fixed-income modified duration/convexity approximations, and 2D sensitivity grids.
+6. **Reporting & Interactive UI** (`src/prismrisk/reporting/`, `src/prismrisk/app/`): Generates a self-contained 2-page HTML factsheet with Base64-embedded charts and serves a 6-tab interactive Plotly/Streamlit dashboard.
 
 ---
 
-## 3-Command Quickstart
-
-Get up and running in seconds:
+## Quickstart
 
 ```bash
-# 1. Clone the repository
+# 1. Clone and install in editable mode
 git clone https://github.com/Nainilshah04/prism-risk-engine.git && cd prism-risk-engine
-
-# 2. Install dependencies in editable mode
 pip install -e . && pip install -r requirements-dev.txt
 
-# 3. Run the automated test suite
-pytest --cov=src/prismrisk tests/
+# 2. Run lint, strict type checks, and full test suite (85%+ coverage gate)
+python -m ruff check src tests
+python -m mypy src tests
+python -m pytest --cov=src/prismrisk --cov-fail-under=85 tests/
 ```
 
-To run the interactive dashboard or generate a factsheet:
+Run the CLI, generate the HTML factsheet, or launch the live Streamlit app:
+
 ```bash
-# Launch interactive Streamlit dashboard
-streamlit run src/prismrisk/app/streamlit_app.py
+# Data quality audit (offline snapshot)
+python -m prismrisk.cli check-data --config configs/demo.yaml --offline
 
-# Or use the CLI
-prismrisk run --config configs/demo.yaml
+# Walk-forward strategy backtest (offline snapshot)
+python -m prismrisk.cli run --config configs/demo.yaml --offline
+
+# Generate self-contained HTML factsheet -> outputs/factsheet.html
+python -m prismrisk.cli report --config configs/demo.yaml --offline
+
+# Launch interactive Streamlit dashboard -> http://localhost:8501
+python -m streamlit run src/prismrisk/app/streamlit_app.py
 ```
+
+*(Pass `--online` to `check-data`, `run`, or `report`—or toggle off "Offline Snapshot Mode" in the Streamlit sidebar—to pull real market data from Yahoo Finance via `yfinance`.)*
 
 ---
 
-## Key Quantitative Findings & Tail Risk Backtesting (Phase 3 DoD)
+## Measured Results on Offline Snapshot (`configs/demo.yaml`)
 
-Using the committed multi-asset dataset (10+ years covering 2018–2024 across 1,314 out-of-sample evaluation trading days for the 60/20/20 portfolio):
+> **Important Honesty Note on Dataset**: `data/snapshot/market_data_snapshot.parquet` is a **committed synthetic multi-asset dataset** (1,566 business days, `2018-01-01` to `2024-01-01`) included so CI and offline demos run deterministically without network access. It is **not** actual historical NSE/Yahoo market data—for real market analysis, run with `--online`.
 
-| Model | Confidence | Observed Breaches | Expected Breaches | Realized Breach Rate | Expected Rate | Kupiec LR Stat | $p$-value | Kupiec Decision |
+### Baseline 60/20/20 Portfolio & Tail Risk (1,314 Out-of-Sample Days)
+
+* **Portfolio**: `10.53%` CAGR, `11.03%` Annual Vol, `0.39` Sharpe ($R_f=6.5\%$), `-21.08%` Max Drawdown, `0.50` Calmar.
+* **GARCH(1,1) Fit**: $\alpha = 0.1888$, $\beta = 0.5000$, persistence $\alpha+\beta = 0.6888$, 1-day annualized vol forecast `22.04%`.
+
+| Model | Confidence | Observed Breaches | Expected Breaches | Breach Rate | Kupiec $p$-value | Kupiec | Christoffersen Ind $p$-value | Joint CC Decision |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Historical VaR** | **95%** | **60** | 65.7 | **4.57%** | 5.00% | 0.5264 | 0.4681 | **PASS** |
-| **Historical VaR** | **99%** | **16** | 13.1 | **1.22%** | 1.00% | 0.5924 | 0.4415 | **PASS** |
-| **Parametric VaR** | **95%** | **54** | 65.7 | **4.11%** | 5.00% | 2.3103 | 0.1285 | **PASS** |
-| **Parametric VaR** | **99%** | **9** | 13.1 | **0.69%** | 1.00% | 1.4750 | 0.2246 | **PASS** |
-
-### Key Insight: Parametric vs Historical Tail Estimation
-- **Miscalibration in Tail Extremes**: While Gaussian parametric models capture intermediate 95% fluctuations with acceptable coverage ($p = 0.1285$), they assume thin exponential decay in the tails. In stress regimes, realized daily tail losses exceed parametric assumptions, whereas empirical Historical VaR and CVaR provide conservative, fat-tailed capital buffers without imposing restrictive distribution assumptions.
-- **Hypothesis Testing Outcome**: Both 95% and 99% rolling Historical VaR models comfortably pass the **Kupiec Proportion of Failures (POF)** likelihood-ratio test ($p > 0.05$), failing to reject the null hypothesis of accurate risk calibration.
+| **Historical VaR** | **95%** | 60 | 65.7 | 4.57% | 0.4681 | **PASS** | 0.1959 | **PASS** |
+| **Historical VaR** | **99%** | 16 | 13.1 | 1.22% | 0.4415 | **PASS** | 0.5296 | **PASS** |
+| **Parametric VaR** | **95%** | 54 | 65.7 | 4.11% | 0.1285 | **PASS** | 0.0907 | **PASS** |
+| **Parametric VaR** | **99%** | 9 | 13.1 | 0.69% | 0.2246 | **PASS** | 0.7244 | **PASS** |
 
 ![Tail Risk Comparison](docs/var_tail_risk_comparison.png)
 
----
+### Walk-Forward Strategy Comparison (252d Lookback, Monthly Rebalance, Ledoit-Wolf, 10 bps Cost)
 
-## Walk-Forward Portfolio Construction & Strategy Comparison (Phase 4 DoD)
-
-Using out-of-sample walk-forward optimization over 1,314 trading days with monthly rebalancing, 252-day lookback, Ledoit-Wolf shrinkage covariance, realistic inter-rebalance **weight drift**, and **10.0 bps transaction costs**:
-
-```bash
-prismrisk run --config configs/demo.yaml --offline
-```
-
-| Strategy | CAGR | Annual Vol | Sharpe ($R_f=6.5\%$) | Max Drawdown | Calmar Ratio | Annual Turnover | Total Costs |
+| Strategy | CAGR | Annual Vol | Sharpe ($R_f=6.5\%$) | Max Drawdown | Calmar | Annual Turnover | Total Costs |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Equal Weight (1/N)** | 7.71% | 7.47% | 0.19 | -11.12% | 0.69 | 47.8% | 24.9 bps |
 | **Inverse Volatility** | 6.36% | 3.52% | -0.02 | -5.02% | 1.27 | 36.2% | 18.9 bps |
-| **Minimum Variance** | 7.71% | 7.47% | 0.19 | -11.12% | 0.69 | 47.8% | 24.9 bps |
-| **Risk Parity (ERC)** | 6.22% | 3.50% | -0.06 | **-4.86%** | **1.28** | 36.6% | 19.1 bps |
+| **Min Variance** | 5.89% | **3.48%** | -0.15 | **-4.49%** | **1.31** | 37.6% | 19.6 bps |
+| **Risk Parity (ERC)** | 6.22% | 3.50% | -0.06 | -4.86% | 1.28 | 36.6% | 19.1 bps |
 | **Max Sharpe** | 7.45% | 10.53% | 0.14 | -20.85% | 0.36 | **327.9%** | **170.8 bps** |
 
-### Quantitative Insight: Why Max Sharpe Exhibits Parameter Instability
-- **Error Maximization in First Moments ($\mu$)**: Max Sharpe solves $\max_w \frac{w^T \mu - r_f}{\sqrt{w^T \Sigma w}}$, relying directly on sample mean returns $\mu$. As established by Merton (1980) and Chopra & Ziemba (1993), estimation error in expected returns is an order of magnitude larger than error in covariance. The optimizer aggressively overweights assets whose historical sample returns were high due to noise ("error maximization").
-- **Excessive Turnover & Execution Friction**: Because sample means fluctuate rapidly between rolling 252-day windows, Max Sharpe whipsaws asset weights, producing **327.9% annualized turnover** and losing **170.8 bps** to transaction costs (nearly $9\times$ the drag of Risk Parity).
-- **Drawdown Amplification**: Chasing trailing momentum causes Max Sharpe to buy near cyclical tops, driving a **-20.85% maximum drawdown** — over $4\times$ deeper than Risk Parity (-4.86%).
-- **Superiority of Covariance-Only Optimizers**: Minimum Variance and Risk Parity ignore fragile return forecasts ($\mu$) entirely and rely solely on covariance structure regularized via Ledoit-Wolf shrinkage. Risk Parity achieves the highest risk-adjusted stability (Calmar 1.28, Drawdown -4.86%) with a modest 36.6% annual turnover.
-
----
-
-## Key Principles & Architecture
-
-- **Pure Analytical Core**: Analytics modules (`metrics/`, `risk/`, `portfolio/`, `scenarios/`) are 100% pure functions operating on Pandas/NumPy structures with zero I/O, no plotting dependencies, and no Streamlit code.
-- **Financial Rigor**:
-  - Arithmetic simple returns for cross-sectional portfolio aggregation ($r_p = \sum w_i r_i$).
-  - Log returns for time additivity and multi-period modeling.
-  - Returns and drawdowns are negative when losing ($\le 0$); VaR/CVaR are reported as positive loss fractions.
-  - Annualization uses 252 trading days; returns scale via compounding (CAGR).
-- **100% Offline Testable**: Comes with committed Parquet snapshot data and synthetic market data generators. Unit tests never make network requests.
-- **Strictly Typed & Verified**: Full static type coverage verified by `mypy` and linted by `ruff`.
+**What the numbers honestly show**:
+* **Max Sharpe instability**: Optimizing noisy trailing sample means $\mu$ produces **327.9% annual turnover**, **170.8 bps** in fee drag, and a **-20.85%** drawdown—worse risk-adjusted stability than simple 1/N Equal Weight.
+* **Negative Sharpe on defensive strategies**: In the committed synthetic snapshot, `debt` (`5.63%` CAGR) and `gold` (`-2.27%` CAGR) return less than the configured `6.50%` risk-free hurdle, pulling Sharpe ratios slightly negative for covariance-based low-vol allocators (`Min Variance`, `Risk Parity`, `Inverse Vol`) even though they cut max drawdown by more than half (`-4.49%` to `-5.02%` vs `-11.12%`).
 
 ---
 
@@ -114,47 +95,41 @@ prismrisk run --config configs/demo.yaml --offline
 
 ```text
 prism-risk-engine/
-├── .github/workflows/ci.yml       # GitHub Actions CI matrix
+├── .github/workflows/ci.yml           # Ruff, MyPy, and Pytest (85% coverage gate)
 ├── configs/
-│   ├── demo.yaml                  # 60/20/20 multi-asset configuration
-│   └── scenarios.yaml             # Historical crisis windows and macro shocks
+│   ├── demo.yaml                      # Multi-asset portfolio, VaR, and strategy config
+│   └── scenarios.yaml                 # Crisis windows, macro shocks, and 2D stress grids
 ├── data/
-│   ├── raw/                       # Cached market downloads (gitignored)
-│   └── snapshot/                  # Committed Parquet snapshot for offline runs
-├── docs/
-│   ├── PRD.md                     # Product requirements document
-│   ├── architecture.md            # System architecture and data flow
-│   ├── rules.md                   # Financial correctness & testing rules
-│   ├── phases.md                  # Project delivery phases
-│   ├── method.md                  # Mathematical definitions & formulas
-│   └── decisions.md               # Architecture Decision Records (ADRs)
+│   ├── raw/                           # Local yfinance Parquet cache (gitignored)
+│   └── snapshot/                      # Committed synthetic snapshot for offline CI/testing
+├── docs/                              # PRD, architecture, math specs, rules, ADRs
+├── notebooks/                         # Exploratory validation notebook
+├── scripts/                           # Standalone tail-risk figure generation
 ├── src/prismrisk/
-│   ├── config.py                  # Pydantic v2 configuration schema
-│   ├── models.py                  # Domain dataclasses & analytical contracts
-│   ├── utils/validation.py        # Strict financial input validation
-│   ├── data/                      # Providers, caching, calendar alignment, DQ report
-│   ├── metrics/                   # Returns, volatility, drawdowns, ratios, correlation
-│   ├── risk/                      # VaR, CVaR, Kupiec test, risk contributions
-│   ├── portfolio/                 # Ledoit-Wolf covariance, optimizers, walk-forward engine
-│   ├── scenarios/                 # Historical replays, macro shocks, sensitivity grids
-│   ├── reporting/                 # Publication charts & HTML factsheet generator
-│   └── app/                       # Streamlit multi-page UI
-├── tests/
-│   ├── fixtures/synthetic_data.py # Correlated GBM market generator
-│   └── unit/                      # Known-answer and invariant unit tests
-├── Makefile                       # Developer automation targets
-└── pyproject.toml                 # Package and tooling definitions
+│   ├── app/streamlit_app.py           # 6-tab interactive Streamlit & Plotly dashboard
+│   ├── data/                          # Providers (yfinance/snapshot), cache, calendar, DQ
+│   ├── metrics/                       # Returns, vol, drawdowns, ratios, correlation
+│   ├── portfolio/                     # Ledoit-Wolf cov, optimizers, walk-forward engine
+│   ├── reporting/                     # Matplotlib charts & Jinja2 HTML factsheet
+│   ├── risk/                          # VaR/CVaR, Kupiec & Christoffersen, GARCH(1,1) FHS
+│   ├── scenarios/                     # Historical replays, duration/convexity, 2D grids
+│   ├── pipeline.py                    # Unified run_analysis(config) -> Results orchestrator
+│   ├── cli.py                         # Typer CLI (check-data, refresh-data, run, report, app)
+│   ├── config.py                      # Pydantic v2 validation schemas
+│   └── models.py                      # Domain dataclasses
+└── tests/                             # Unit & integration tests (92 tests, ~93% coverage)
 ```
 
 ---
 
-## Limitations & Disclaimer (Mandatory)
+## Honest Limitations & Known Caveats
 
-1. **ETF Proxies & Cash Tracking**: Liquidity and dividend-treatment differences in ETF proxies (e.g. `LIQUIDBEES.NS` daily unit reinvestment vs price appreciation) can cause understated historical returns on raw close feeds without adjustment.
-2. **Estimated Sensitivities**: Hypothetical stress testing relies on linear duration/convexity approximations and static beta sensitivities rather than full dynamic non-linear market reaction.
-3. **Normality Assumptions**: Parametric VaR assumes Gaussian return distributions and underestimates fat tails. Historical and Monte Carlo VaR models should always be referenced alongside parametric estimates.
-4. **Historical Conditioning**: Past crisis replays reflect specific historical regimes and are in-sample illustrations, not guarantees of future loss bounds.
-5. **Not Financial Advice**: Prism Risk Engine is an educational and analytical research software tool. It does not provide investment advice or solicit trade execution.
+1. **Offline Snapshot Is Synthetic**: `data/snapshot/market_data_snapshot.parquet` is synthetic price data for reproducible offline testing. Crisis replays (e.g., COVID crash `-3.91%` in the snapshot) only reflect real market severity when run in `--online` mode against live `yfinance` data.
+2. **ETF Proxy & Total-Return Distortion (`LIQUIDBEES.NS`)**: Raw price feeds for dividend-reinvesting or daily-IDCW liquid ETFs understate total return unless adjusted/synthetic yield is modeled; `synthetic_yield` is declared in config but `YFinanceProvider` currently ingests close prices directly without synthesizing yield accrual.
+3. **Static & Linear Stress Sensitivities**: Hypothetical macro shocks rely on static configured factor betas and second-order bond duration/convexity approximations. Unconfigured factors (e.g., `fx_inr` when no asset declares `fx_inr` sensitivity) produce `0.0%` impact rather than estimating hidden cross-asset regressions.
+4. **Gaussian Assumptions in Parametric/MC/GARCH**: Standard Parametric VaR, Cholesky Monte Carlo, and GARCH(1,1) MLE use Gaussian innovations (only Historical VaR and FHS residual resampling preserve empirical fat tails and skewness).
+5. **Daily Close Only / No Execution Engine**: No intraday data, bid-ask spread modeling, market impact, tax lot accounting, or broker connectivity.
+6. **Research Tool, Not Investment Advice**: Outputs describe historical statistical risk and allocation mechanics only.
 
 ---
 

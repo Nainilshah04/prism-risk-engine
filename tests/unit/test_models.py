@@ -1,6 +1,7 @@
 """Unit tests for domain models and dataclasses."""
 
 import pandas as pd
+
 from prismrisk.models import (
     BacktestResult,
     DataQualityReport,

@@ -1,8 +1,8 @@
 """Unit tests for data providers."""
 
-from pathlib import Path
 import pandas as pd
 import pytest
+
 from prismrisk.data.providers import SnapshotProvider, YFinanceProvider
 
 

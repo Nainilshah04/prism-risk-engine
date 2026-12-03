@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prism Risk Engine — Quantitative Risk Factsheet ({{ project }})</title>
+  <style>
+    :root {
+      --navy: #111827;
+      --blue: #1f77b4;
+      --red: #c0392b;
+      --teal: #2a9d8f;
+      --muted: #6c757d;
+      --border: #e5e7eb;
+      --bg-soft: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      color: var(--navy);
+      margin: 0;
+      padding: 24px;
+      background: #ffffff;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .page {
+      max-width: 1020px;
+      margin: 0 auto 32px auto;
+      padding-bottom: 24px;
+      border-bottom: 2px dashed var(--border);
+    }
+    .page:last-child { border-bottom: none; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 3px solid var(--navy);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .header h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .header .subtitle { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .meta-pills { text-align: right; font-size: 11px; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 10px;
+    }
+    .badge-pass { background: #dcfce7; color: #166534; }
+    .badge-fail { background: #fee2e2; color: #991b1b; }
+    h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--blue);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin: 16px 0 8px 0;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .kpi-val {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .neg { color: var(--red); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+    th, td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; }
+    th {
+      background: var(--bg-soft);
+      color: var(--navy);
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+    }
+    .chart-box { margin: 10px 0 14px 0; text-align: center; }
+    .chart-box img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .assumptions {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--navy);
+      padding: 10px 14px;
+      font-size: 10.5px;
+      color: #374151;
+      border-radius: 4px;
+    }
+    .assumptions ul { margin: 4px 0 0 16px; padding: 0; }
+    @media print {
+      body { padding: 0; }
+      .page { page-break-after: always; border-bottom: none; margin-bottom: 0; }
+      .page:last-child { page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <!-- PAGE 1: PERFORMANCE & RISK SUMMARY -->
+  <div class="page">
+    <div class="header">
+      <div>
+        <h1>PRISM RISK ENGINE — PORTFOLIO RISK FACTSHEET</h1>
+        <div class="subtitle">Project: <strong>{{ project }}</strong> | Sample: {{ sample_start }} to {{ sample_end }} ({{ trading_days }} trading days)</div>
+      </div>
+      <div class="meta-pills">
+        <div>Allocation: <strong>{{ allocation_str }}</strong></div>
+        <div>Rebalance: {{ rebalance }} | Rf: {{ rf_pct }} | Data Integrity:
+          <span class="badge {{ 'badge-pass' if dq_passed else 'badge-fail' }}">{{ 'PASSED' if dq_passed else 'WARNING' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio CAGR</div>
+        <div class="kpi-val {{ 'neg' if port_cagr < 0 else '' }}">{{ "%.2f%%"|format(port_cagr * 100) }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Annualized Vol</div>
+        <div class="kpi-val">{{ "%.2f%%"|format(port_vol * 100) }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sharpe Ratio</div>
+        <div class="kpi-val {{ 'neg' if port_sharpe < 0 else '' }}">{{ "%.2f"|format(port_sharpe) }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Max Drawdown</div>
+        <div class="kpi-val neg">{{ "%.2f%%"|format(port_mdd * 100) }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Calmar Ratio</div>
+        <div class="kpi-val">{{ "%.2f"|format(port_calmar) }}</div>
+      </div>
+    </div>
+
+    <h2>Core Performance &amp; Risk Metrics</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Series</th>
+          <th>CAGR</th>
+          <th>Annual Vol</th>
+          <th>Sharpe</th>
+          <th>Sortino</th>
+          <th>Max Drawdown</th>
+          <th>Calmar</th>
+          {% if has_benchmark %}
+          <th>Beta</th>
+          <th>Tracking Error</th>
+          <th>Info Ratio</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in metrics_rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td class="{{ 'neg' if row.cagr < 0 else '' }}">{{ "%.2f%%"|format(row.cagr * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.vol * 100) }}</td>
+          <td class="{{ 'neg' if row.sharpe < 0 else '' }}">{{ "%.2f"|format(row.sharpe) }}</td>
+          <td class="{{ 'neg' if row.sortino < 0 else '' }}">{{ "%.2f"|format(row.sortino) }}</td>
+          <td class="neg">{{ "%.2f%%"|format(row.mdd * 100) }}</td>
+          <td>{{ "%.2f"|format(row.calmar) }}</td>
+          {% if has_benchmark %}
+          <td>{{ "%.2f"|format(row.beta) }}</td>
+          <td>{{ "%.2f%%"|format(row.te * 100) }}</td>
+          <td class="{{ 'neg' if row.ir < 0 else '' }}">{{ "%.2f"|format(row.ir) }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="chart-box">
+      <img src="data:image/png;base64,{{ charts.cumulative }}" alt="Cumulative Performance" />
+    </div>
+    <div class="chart-box">
+      <img src="data:image/png;base64,{{ charts.drawdown }}" alt="Underwater Drawdown" />
+    </div>
+    <div class="chart-box">
+      <img src="data:image/png;base64,{{ charts.volatility }}" alt="Rolling Volatility" />
+    </div>
+  </div>
+
+  <!-- PAGE 2: TAIL RISK, STRATEGIES & STRESS SCENARIOS -->
+  <div class="page">
+    <div class="header">
+      <div>
+        <h1>TAIL RISK, ALLOCATION &amp; STRESS ANALYSIS</h1>
+        <div class="subtitle">Project: <strong>{{ project }}</strong> | Walk-Forward Lookback: {{ strat_lookback }}d | Tx Cost: {{ strat_cost_bps }} bps | Covariance: {{ strat_cov }}</div>
+      </div>
+      <div class="meta-pills">
+        <div>Generated: {{ generated_at }}</div>
+      </div>
+    </div>
+
+    <h2>Value at Risk (VaR) &amp; Expected Shortfall (CVaR) — Positive Loss Fractions</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Confidence</th>
+          <th>Historical VaR</th>
+          <th>Historical CVaR</th>
+          <th>Parametric VaR</th>
+          <th>Parametric CVaR</th>
+          <th>Monte Carlo VaR</th>
+          <th>Monte Carlo CVaR</th>
+          <th>FHS (GARCH) VaR</th>
+          <th>FHS (GARCH) CVaR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in var_rows %}
+        <tr>
+          <td>{{ row.confidence }}</td>
+          <td>{{ "%.2f%%"|format(row.h_var * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.h_cvar * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.p_var * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.p_cvar * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.mc_var * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.mc_cvar * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.fhs_var * 100) }}</td>
+          <td>{{ "%.2f%%"|format(row.fhs_cvar * 100) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>Kupiec POF &amp; Christoffersen Conditional Coverage Backtest</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Confidence</th>
+          <th>Observed Breaches</th>
+          <th>Expected Breaches</th>
+          <th>Breach Rate</th>
+          <th>Expected Rate</th>
+          <th>LR Stat</th>
+          <th>Kupiec p-val</th>
+          <th>Kupiec</th>
+          <th>Ind p-val</th>
+          <th>CC Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in kupiec_rows %}
+        <tr>
+          <td>{{ row.model }}</td>
+          <td>{{ row.confidence }}</td>
+          <td>{{ row.observed }}</td>
+          <td>{{ row.expected }}</td>
+          <td>{{ row.rate }}</td>
+          <td>{{ row.exp_rate }}</td>
+          <td>{{ "%.4f"|format(row.lr) }}</td>
+          <td>{{ "%.4f"|format(row.p_val) }}</td>
+          <td><span class="badge {{ 'badge-pass' if row.decision == 'PASS' else 'badge-fail' }}">{{ row.decision }}</span></td>
+          <td>{{ "%.4f"|format(row.ind_p) }}</td>
+          <td><span class="badge {{ 'badge-pass' if row.cc_decision == 'PASS' else 'badge-fail' }}">{{ row.cc_decision }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="chart-box">
+      <img src="data:image/png;base64,{{ charts.var_breaches }}" alt="Rolling VaR Breaches" />
+    </div>
+
+    <h2>Walk-Forward Strategy Comparison (Zero Lookahead, Drift &amp; Costs)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Strategy</th>
+          <th>CAGR</th>
+          <th>Annual Vol</th>
+          <th>Sharpe</th>
+          <th>Max Drawdown</th>
+          <th>Calmar</th>
+          <th>Annual Turnover</th>
+          <th>Total Costs (bps)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in strategy_rows %}
+        <tr>
+          <td>{{ row.strategy }}</td>
+          <td>{{ row.cagr }}</td>
+          <td>{{ row.vol }}</td>
+          <td>{{ row.sharpe }}</td>
+          <td class="neg">{{ row.mdd }}</td>
+          <td>{{ row.calmar }}</td>
+          <td>{{ row.turnover }}</td>
+          <td>{{ row.costs }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="two-col">
+      <div>
+        <h2>Stress &amp; Scenario Replays</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Type</th>
+              <th>Portfolio Impact</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in scenario_rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.category }}</td>
+              <td class="{{ 'neg' if row.impact < 0 else '' }}">{{ "%.2f%%"|format(row.impact * 100) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="chart-box">
+        <img src="data:image/png;base64,{{ charts.risk_contrib }}" alt="Risk Contributions" />
+      </div>
+    </div>
+
+    {% if charts.sensitivity %}
+    <div class="chart-box">
+      <img src="data:image/png;base64,{{ charts.sensitivity }}" alt="2D Sensitivity Grid" />
+    </div>
+    {% endif %}
+
+    <div class="assumptions">
+      <strong>Methodological Assumptions, Limitations &amp; Disclaimer (Non-Advisory):</strong>
+      <ul>
+        <li>Risk-free rate proxy: {{ rf_pct }} annualized; all annualizations assume {{ trading_days_yr }} trading days/year; calendar forward-fill capped at {{ max_ffill }} trading days.</li>
+        <li>Bond/debt shocks use modified duration/convexity approximation; hypothetical factor shocks reflect static configured sensitivities.</li>
+        <li>Parametric VaR assumes Gaussian returns and may underestimate extreme fat-tail losses relative to Historical/Monte Carlo VaR.</li>
+        <li>This document describes historical analytical risk characteristics only and does not constitute financial or investment advice.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

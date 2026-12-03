@@ -5,7 +5,8 @@ Fails fast with descriptive errors for invalid weights, unknown strategies, or m
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Dict, List, Literal, Optional
+
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 

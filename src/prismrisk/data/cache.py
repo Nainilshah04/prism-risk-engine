@@ -7,7 +7,9 @@ a committed snapshot allows offline runs.
 import logging
 from pathlib import Path
 from typing import Dict, Optional
+
 import pandas as pd
+
 from prismrisk.data.providers import DataProvider, SnapshotProvider
 
 logger = logging.getLogger(__name__)

@@ -7,10 +7,12 @@ Enforces:
 
 from prismrisk.risk.backtest import (
     backtest_var_model,
+    christoffersen_test,
     count_breaches,
     kupiec_pof,
     rolling_var,
 )
+from prismrisk.risk.garch import filtered_historical_simulation_var, fit_garch11
 from prismrisk.risk.var import (
     compare_var_models,
     historical_cvar,
@@ -30,5 +32,8 @@ __all__ = [
     "rolling_var",
     "count_breaches",
     "kupiec_pof",
+    "christoffersen_test",
     "backtest_var_model",
+    "fit_garch11",
+    "filtered_historical_simulation_var",
 ]

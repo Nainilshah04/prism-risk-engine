@@ -9,9 +9,10 @@ Enforces:
 import numpy as np
 import pandas as pd
 import pytest
+
 from prismrisk.risk.backtest import (
     backtest_var_model,
-    count_breaches,
+    christoffersen_test,
     kupiec_pof,
     rolling_var,
 )
@@ -153,3 +154,16 @@ def test_compare_var_models_table(sample_returns: pd.Series) -> None:
     assert "Historical VaR" in table.columns
     assert "Parametric VaR" in table.columns
     assert len(table) == 2
+
+
+def test_christoffersen_independence_detects_clustering() -> None:
+    """Verify Christoffersen test rejects heavily clustered breaches."""
+    # 500 days with 25 clustered consecutive breaches -> strong clustering (n11 high)
+    breaches = pd.Series([0] * 200 + [1] * 25 + [0] * 275)
+    kup = kupiec_pof(breaches=25, n_obs=500, confidence=0.95)
+    cc = christoffersen_test(breaches, kup)
+
+    assert cc.n11 == 24
+    assert cc.reject_ind is True
+    assert cc.reject_cc is True
+    assert cc.p_value_ind < 0.05

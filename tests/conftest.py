@@ -1,7 +1,8 @@
 """Global pytest fixtures for Prism Risk Engine test suite."""
 
-import pytest
 import pandas as pd
+import pytest
+
 from prismrisk.config import Config
 from tests.fixtures.synthetic_data import generate_synthetic_prices
 

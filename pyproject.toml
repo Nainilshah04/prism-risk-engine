@@ -30,6 +30,9 @@ dependencies = [
 prismrisk = "prismrisk.cli:app"
 riskengine = "prismrisk.cli:app"
 
+[tool.setuptools.package-data]
+prismrisk = ["reporting/templates/*.j2"]
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.4.0",

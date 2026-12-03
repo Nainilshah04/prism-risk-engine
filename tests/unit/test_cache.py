@@ -2,8 +2,9 @@
 
 from pathlib import Path
 from unittest.mock import MagicMock
+
 import pandas as pd
-import pytest
+
 from prismrisk.data.cache import ParquetCache
 from prismrisk.data.providers import DataProvider
 

@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+
 from prismrisk.data.quality import (
     compute_longest_consecutive_gap,
     format_quality_table,

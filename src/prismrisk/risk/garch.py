@@ -7,7 +7,7 @@ Implements FR-R5 (Stretch Requirement):
 """
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
+
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize

@@ -9,9 +9,9 @@ Enforces:
 import numpy as np
 import pandas as pd
 import pytest
+
 from prismrisk.portfolio.backtest import (
     compare_strategies,
-    identify_rebalance_dates,
     run_backtest,
 )
 from prismrisk.portfolio.contribution import risk_contributions
@@ -21,7 +21,6 @@ from prismrisk.portfolio.optimisers import (
     inverse_volatility,
     max_sharpe,
     minimum_variance,
-    optimise,
     risk_parity,
 )
 
@@ -82,12 +81,17 @@ def test_inverse_volatility(multi_asset_returns: pd.DataFrame) -> None:
 
 
 def test_minimum_variance(multi_asset_returns: pd.DataFrame) -> None:
-    """Test minimum variance optimizer."""
+    """Test minimum variance optimizer beats equal weight on portfolio variance."""
     cov = estimate_cov(multi_asset_returns, method="ledoit_wolf")
     w = minimum_variance(cov, max_weight=0.70)
     assert pytest.approx(w.sum(), 1e-6) == 1.0
     assert (w <= 0.70 + 1e-5).all()
     assert (w >= -1e-6).all()
+
+    w_ew = equal_weight(list(multi_asset_returns.columns))
+    cov_mat = cov.to_numpy()
+    assert float(w.to_numpy() @ cov_mat @ w.to_numpy()) < float(w_ew.to_numpy() @ cov_mat @ w_ew.to_numpy())
+    assert w["debt"] > w["equity"]
 
 
 def test_risk_parity_equal_risk_contributions(multi_asset_returns: pd.DataFrame) -> None:

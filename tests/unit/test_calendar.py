@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+
 from prismrisk.data.calendar import align_prices
 from prismrisk.utils.validation import ValidationError
 

@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+
 from prismrisk.risk.garch import filtered_historical_simulation_var, fit_garch11
 
 

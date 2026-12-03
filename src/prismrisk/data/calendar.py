@@ -9,7 +9,9 @@ Enforces:
 """
 
 from typing import Dict, Optional, Tuple
+
 import pandas as pd
+
 from prismrisk.utils.validation import ValidationError, validate_prices
 
 

@@ -8,6 +8,7 @@ Enforces:
 
 import numpy as np
 import pandas as pd
+
 from prismrisk.utils.validation import validate_returns
 
 DEFAULT_TRADING_DAYS: int = 252

@@ -5,6 +5,7 @@ Enforces:
 """
 
 import pandas as pd
+
 from prismrisk.utils.validation import validate_returns
 
 

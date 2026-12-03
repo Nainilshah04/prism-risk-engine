@@ -1,6 +1,9 @@
 """Unit tests for Prism Risk Engine Typer CLI."""
 
+from pathlib import Path
+
 from typer.testing import CliRunner
+
 from prismrisk.cli import app
 
 runner = CliRunner()
@@ -26,13 +29,20 @@ def test_cli_run() -> None:
     assert "Methodological Note on Max Sharpe Stability" in result.output
 
 
-def test_cli_placeholder_commands() -> None:
-    """Test remaining stub commands report, app-cmd."""
-    res_report = runner.invoke(app, ["report"])
-    assert res_report.exit_code == 0
-    assert "HTML Factsheet generator" in res_report.output
+def test_cli_report_generates_factsheet(tmp_path: Path) -> None:
+    """Test 'prismrisk report --offline' generates self-contained HTML factsheet."""
+    out_file = tmp_path / "test_factsheet.html"
+    result = runner.invoke(
+        app,
+        ["report", "--config", "configs/demo.yaml", "--offline", "--output", str(out_file)],
+    )
+    assert result.exit_code == 0
+    assert "HTML Factsheet generated:" in result.output
+    assert out_file.exists()
 
-    res_app = runner.invoke(app, ["app-cmd"])
+
+def test_cli_app_dry_run() -> None:
+    """Test 'prismrisk app --dry-run' command."""
+    res_app = runner.invoke(app, ["app", "--dry-run"])
     assert res_app.exit_code == 0
-    assert "Launching Streamlit" in res_app.output
-
+    assert "streamlit" in res_app.output

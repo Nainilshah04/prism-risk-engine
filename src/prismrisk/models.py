@@ -6,6 +6,7 @@ VaR/CVaR are reported as positive loss numbers.
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
+
 import pandas as pd
 
 
@@ -66,6 +67,26 @@ class KupiecResult:
     lr_stat: float
     p_value: float
     reject_null: bool
+
+
+@dataclass(frozen=True)
+class ChristoffersenResult:
+    """Christoffersen (1998) Independence & Conditional Coverage VaR backtest.
+
+    Tests whether VaR exceedances cluster over time (LR_ind) and jointly
+    combines unconditional coverage (Kupiec POF) + independence (LR_cc).
+    """
+    confidence: float
+    n00: int
+    n01: int
+    n10: int
+    n11: int
+    lr_ind: float
+    p_value_ind: float
+    lr_cc: float
+    p_value_cc: float
+    reject_ind: bool
+    reject_cc: bool
 
 
 @dataclass
@@ -150,3 +171,12 @@ class Results:
     risk_contributions: pd.DataFrame
     dq_report: DataQualityReport
     config: Any
+    strategy_results: Dict[str, BacktestResult] = field(default_factory=dict)
+    sensitivity_grids: Dict[str, pd.DataFrame] = field(default_factory=dict)
+    rolling_vols: Dict[int, pd.Series] = field(default_factory=dict)
+    ewma_vol_series: Optional[pd.Series] = None
+    correlation_matrix: pd.DataFrame = field(default_factory=pd.DataFrame)
+    rolling_var_hist: Optional[pd.Series] = None
+    rolling_var_param: Optional[pd.Series] = None
+    kupiec_by_model: Dict[str, KupiecResult] = field(default_factory=dict)
+    garch_fit: Any = None

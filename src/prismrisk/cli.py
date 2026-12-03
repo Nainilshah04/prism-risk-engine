@@ -8,9 +8,10 @@ Implements CLI commands using Typer and Rich:
 - prismrisk app
 """
 
+import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
+
 import typer
 from rich import print as rprint
 from rich.console import Console
@@ -21,6 +22,8 @@ from prismrisk.data.cache import ParquetCache
 from prismrisk.data.calendar import align_prices
 from prismrisk.data.providers import DataProvider, SnapshotProvider, YFinanceProvider
 from prismrisk.data.quality import format_quality_table, generate_quality_report
+from prismrisk.pipeline import run_analysis
+from prismrisk.reporting.factsheet import generate_factsheet
 
 app = typer.Typer(name="prismrisk", help="Prism Risk Engine: Multi-Asset Risk Analytics", no_args_is_help=True)
 console = Console()
@@ -186,15 +189,30 @@ def run(
 @app.command()
 def report(
     config: str = typer.Option("configs/demo.yaml", "--config", "-c", help="Path to YAML configuration"),
+    offline: bool = typer.Option(True, "--offline/--online", help="Run offline using committed snapshot"),
+    output: str = typer.Option("", "--output", "-o", help="Optional output HTML path"),
 ) -> None:
     """Generate self-contained HTML risk factsheet (Phase 6)."""
-    rprint("[bold yellow]HTML Factsheet generator will be available in Phase 6.[/bold yellow]")
+    cfg = Config.load(config)
+    rprint(f"[bold cyan]Prism Risk Engine[/bold cyan] | Generating HTML factsheet for [green]{cfg.project}[/green]...")
+    results = run_analysis(cfg, offline=offline)
+    out_path = Path(output) if output else Path(cfg.output.dir) / "factsheet.html"
+    saved = generate_factsheet(results, out_path)
+    rprint(f"[bold green]HTML Factsheet generated:[/bold green] {saved}")
 
 
-@app.command()
-def app_cmd() -> None:
-    """Launch Streamlit dashboard."""
-    rprint("[bold yellow]Launching Streamlit application (Phase 7)...[/bold yellow]")
+@app.command(name="app")
+def app_cmd(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print launch command without starting server"),
+) -> None:
+    """Launch interactive Streamlit dashboard (Phase 7)."""
+    app_path = Path(__file__).parent / "app" / "streamlit_app.py"
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app_path)]
+    if dry_run:
+        rprint(f"[bold yellow]Streamlit command:[/bold yellow] {' '.join(cmd)}")
+        return
+    rprint(f"[bold cyan]Launching Streamlit dashboard:[/bold cyan] {app_path}")
+    subprocess.run(cmd, check=False)
 
 
 def main() -> None:

@@ -9,8 +9,9 @@ Enforces:
 import numpy as np
 import pandas as pd
 import pytest
+
 from prismrisk.metrics.correlation import correlation_matrix, rolling_correlation
-from prismrisk.metrics.drawdown import calmar_ratio, drawdown_series, max_drawdown
+from prismrisk.metrics.drawdown import drawdown_series, max_drawdown
 from prismrisk.metrics.ratios import (
     beta,
     information_ratio,

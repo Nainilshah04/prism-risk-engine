@@ -7,8 +7,8 @@ Enforces Rule R-C1: Pure data ingestion layer behind a unified interface.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Optional
-import numpy as np
+from typing import Dict, Optional
+
 import pandas as pd
 import yfinance as yf
 

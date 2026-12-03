@@ -7,6 +7,7 @@ Enforces:
 
 import numpy as np
 import pandas as pd
+
 from prismrisk.utils.validation import validate_weights
 
 

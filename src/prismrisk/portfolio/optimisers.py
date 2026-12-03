@@ -8,7 +8,8 @@ Implements FR-P1:
 - Maximum Sharpe (long-only, with caps)
 """
 
-from typing import List, Optional
+from typing import List
+
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -99,15 +100,24 @@ def minimum_variance(
     assets = list(cov.columns)
     sigma_mat = cov.to_numpy()
     n = len(assets)
+    # Scale daily covariance so SLSQP gradient/ftol convergence does not stall near 1/N
+    scaled_sigma = sigma_mat * 1e4
 
     def obj(w: np.ndarray) -> float:
-        return float(w @ sigma_mat @ w)
+        return float(w @ scaled_sigma @ w)
 
     bounds = [(min_weight, max_weight) for _ in range(n)]
     cons = {"type": "eq", "fun": lambda w: np.sum(w) - 1.0}
     init_w = np.full(n, 1.0 / n)
 
-    res = minimize(obj, init_w, method="SLSQP", bounds=bounds, constraints=cons)
+    res = minimize(
+        obj,
+        init_w,
+        method="SLSQP",
+        bounds=bounds,
+        constraints=cons,
+        options={"maxiter": 300, "ftol": 1e-12},
+    )
     w_opt = res.x if res.success else init_w
     w_opt = np.clip(w_opt, min_weight, max_weight)
     w_opt = w_opt / np.sum(w_opt)

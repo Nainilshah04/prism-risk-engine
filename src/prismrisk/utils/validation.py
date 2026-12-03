@@ -4,7 +4,8 @@ Enforces Rule R-C8: Explicit errors. Raise clear exceptions on bad input
 (non-sorted index, weights not summing to 1, unexpected NaNs). No silent fixes.
 """
 
-from typing import Iterable, Sequence
+from typing import Sequence
+
 import numpy as np
 import pandas as pd
 

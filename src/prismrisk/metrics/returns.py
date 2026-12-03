@@ -8,8 +8,10 @@ Enforces:
 """
 
 from typing import Union
+
 import numpy as np
 import pandas as pd
+
 from prismrisk.utils.validation import (
     ValidationError,
     validate_prices,

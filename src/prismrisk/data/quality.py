@@ -9,8 +9,10 @@ Enforces Rule FR-D4: Produce a data-quality report:
 """
 
 from typing import Dict, List, Optional
+
 import numpy as np
 import pandas as pd
+
 from prismrisk.models import DataQualityReport
 
 
