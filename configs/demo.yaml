@@ -1,6 +1,6 @@
 project: demo-60-20-20
 data:
-  start: "2015-01-01" # effective start = max(this, latest asset start)
+  start: "2020-01-01" # Post Dec-2019 NSE ETF splits; includes 2020 COVID & 2022 rate hikes
   end: null # null = latest available
   source: yfinance
   cache_dir: data/raw

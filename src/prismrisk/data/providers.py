@@ -63,6 +63,17 @@ class YFinanceProvider(DataProvider):
     def __init__(self, timeout: int = 15) -> None:
         self.timeout = timeout
 
+    def fetch_all(
+        self,
+        tickers: Dict[str, str],
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """Fetch business-day adjusted close prices across all configured tickers."""
+        df = super().fetch_all(tickers=tickers, start=start, end=end)
+        # Drop weekend FX UTC-offset bars (e.g., Sunday UTC for Monday Asian FX open)
+        return df[df.index.dayofweek < 5]
+
     def fetch_series(
         self,
         ticker: str,

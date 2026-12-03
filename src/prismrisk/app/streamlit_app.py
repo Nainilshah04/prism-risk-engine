@@ -77,8 +77,10 @@ def main() -> None:
 
         base_cfg = Config.load(config_path)
         st.subheader("Sample Window")
-        start_dt = st.date_input("Start Date", value=pd.Timestamp("2018-01-01").date())
-        end_dt = st.date_input("End Date", value=pd.Timestamp("2024-01-01").date())
+        default_start = pd.Timestamp(base_cfg.data.start or "2020-01-01").date()
+        default_end = pd.Timestamp(base_cfg.data.end).date() if base_cfg.data.end else pd.Timestamp("2026-12-01").date()
+        start_dt = st.date_input("Start Date", value=default_start)
+        end_dt = st.date_input("End Date", value=default_end)
 
         st.subheader("Portfolio Weights (Auto-Normalized)")
         raw_w: Dict[str, float] = {}
